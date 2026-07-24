@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Scolaire Portal — MAPNET Team</title>
+    <!-- Chargement de Tailwind CSS pour un rendu esthétique premium -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#fff8eb',
+                            100: '#fdeed3',
+                            500: '#f57c00',
+                            900: '#7e3d00',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-gray-950 text-gray-100 font-sans min-h-screen selection:bg-brand-500 selection:text-white">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+        <!-- En-tête -->
+        <header class="flex flex-col md:flex-row justify-between items-start md:items-center border-b border-gray-800 pb-6 mb-8">
+            <div>
+                <h1 class="text-3xl font-extrabold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-brand-500 to-yellow-400">
+                    PORTAIL UNIVERSITAIRE SCOLAIRE — MAPNET
+                </h1>
+                <p class="text-xs text-gray-500 mt-1 uppercase tracking-wider">
+                    Système distribué conteneurisé • Architecture découplée (Go Microservices)
+                </p>
+            </div>
+            <div class="mt-4 md:mt-0 flex items-center gap-3">
+                <span class="flex h-3 w-3 relative">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-3 w-3 bg-green-500"></span>
+                </span>
+                <span class="text-sm font-semibold text-green-400">Services Connectés</span>
+            </div>
+        </header>
+
+        <!-- Grille de statistiques clés -->
+        <section class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <div class="bg-gray-900 border border-gray-800 rounded-xl p-6 shadow-xl">
+                <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wider">Total Étudiants</h3>
+                <p id="stat-total" class="text-4xl font-extrabold text-white mt-2">--</p>
+            </div>
+            <div class="bg-gray-900 border border-gray-800 rounded-xl p-6 shadow-xl">
+                <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wider">Taux d'Admission</h3>
+                <p id="stat-admission" class="text-4xl font-extrabold text-green-400 mt-2">--</p>
+            </div>
+            <div class="bg-gray-900 border border-gray-800 rounded-xl p-6 shadow-xl">
+                <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wider">Alerte Évaluation</h3>
+                <p id="stat-alerts" class="text-4xl font-extrabold text-red-500 mt-2">0</p>
+            </div>
+        </section>
+
+        <!-- Tableau Principal -->
+        <main class="bg-gray-900 border border-gray-800 rounded-xl shadow-2xl overflow-hidden">
+            <div class="px-6 py-5 border-b border-gray-800 bg-gray-900/50 flex justify-between items-center">
+                <h2 class="text-lg font-bold text-white">Registre des Étudiants et Bulletins</h2>
+                <button onclick="loadData()" class="px-4 py-2 bg-brand-500 hover:bg-brand-500/80 text-white text-sm font-bold rounded-lg transition-colors">
+                    Rafraîchir
+                </button>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-gray-950/80 text-xs font-semibold text-gray-400 uppercase border-b border-gray-800">
+                            <th class="py-4 px-6">ID Étudiant</th>
+                            <th class="py-4 px-6">Nom Complet</th>
+                            <th class="py-4 px-6">Classe</th>
+                            <th class="py-4 px-6">Moyenne Générale</th>
+                            <th class="py-4 px-6">Statut Académique</th>
+                            <th class="py-4 px-6">Alerte / Audit</th>
+                        </tr>
+                    </thead>
+                    <tbody id="student-rows" class="divide-y divide-gray-800/50">
+                        <tr>
+                            <td colspan="6" class="py-8 text-center text-gray-500">Chargement en cours des services...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </main>
+
+        <footer class="mt-8 text-center text-xs text-gray-600">
+            Gateway Go (:8081) &rarr; student-service (:8083) + grade-service (:8084) &bull; Reverse-Proxy unifié
+        </footer>
+    </div>
+
+    <script>
+        async function loadData() {
+            try {
+                // Requête HTTP adressée à la Gateway Go unifiée (pas de CORS, pas de localhost en dur)
+                const resStudents = await fetch('/api/students');
+                const students = await resStudents.json();
+
+                let tbody = '';
+                let totalStudents = students.length;
+                let admitted = 0;
+                let alerts = 0;
+
+                for (let student of students) {
+                    // Pour chaque étudiant, récupération dynamique de sa moyenne depuis grade-service via la Gateway
+                    const resGrade = await fetch(`/api/grades?student_id=${student.student_id}`);
+                    const gradeData = await resGrade.json();
+
+                    const isAdmitted = gradeData.average >= 10.0;
+                    if (isAdmitted) admitted++;
+
+                    const warningText = gradeData.warnings.join(', ') || 'R.A.S';
+                    if (gradeData.warnings.length > 0) alerts++;
+
+                    tbody += `
+                        <tr class="hover:bg-gray-800/20 transition-colors">
+                            <td class="py-4 px-6 font-mono text-brand-500 text-sm font-semibold">${student.student_id}</td>
+                            <td class="py-4 px-6 text-sm font-medium text-white">${student.name}</td>
+                            <td class="py-4 px-6 text-sm text-gray-400">${student.class}</td>
+                            <td class="py-4 px-6 text-sm font-bold">${gradeData.average.toFixed(2)}/20</td>
+                            <td class="py-4 px-6">
+                                <span class="px-2.5 py-1 rounded-full text-xs font-semibold ${isAdmitted ? 'bg-green-500/10 text-green-400' : 'bg-red-500/10 text-red-400'}">
+                                    ${gradeData.status}
+                                </span>
+                            </td>
+                            <td class="py-4 px-6 text-xs ${gradeData.warnings.length > 0 ? 'text-red-400 font-semibold' : 'text-gray-500'}">
+                                ${warningText}
+                            </td>
+                        </tr>
+                    `;
+                }
+
+                document.getElementById('student-rows').innerHTML = tbody;
+                document.getElementById('stat-total').innerText = totalStudents;
+                document.getElementById('stat-admission').innerText = totalStudents > 0 ? `${Math.round((admitted/totalStudents)*100)}%` : '0%';
+                document.getElementById('stat-alerts').innerText = alerts;
+
+            } catch (err) {
+                console.error("Échec d'interrogation des microservices :", err);
+                document.getElementById('student-rows').innerHTML = `
+                    <tr>
+                        <td colspan="6" class="py-8 text-center text-red-500 font-semibold">
+                            Échec de connexion aux microservices sous-jacents. Veuillez vérifier l'état des conteneurs.
+                        </td>
+                    </tr>
+                `;
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', loadData);
+    </script>
+</body>
+</html>

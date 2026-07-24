@@ -1,0 +1,53 @@
+# GESTION SCOLAIRE — Orchestration de niveau production (T-SCH-06)
+# Architecture microservices : Gateway Go (reverse-proxy) + student-service + grade-service.
+# La Gateway est le seul point d'entrée exposé (port 8081).
+
+services:
+  gateway-scolaire:
+    build:
+      context: ./services/gateway-scolaire
+      dockerfile: Dockerfile
+    container_name: scolaire-gateway
+    ports:
+      - "8081:8081"
+    environment:
+      PORT: "8081"
+      STUDENT_SERVICE_URL: "http://student-service:8085"
+      GRADE_SERVICE_URL: "http://grade-service:8086"
+      STATIC_DIR: "/app/static"
+    depends_on:
+      - student-service
+      - grade-service
+    restart: unless-stopped
+    networks:
+      - scolaire-net
+
+  student-service:
+    build:
+      context: ./services/student-service
+      dockerfile: Dockerfile
+    container_name: scolaire-student
+    environment:
+      PORT: "8085"
+    expose:
+      - "8085"
+    restart: unless-stopped
+    networks:
+      - scolaire-net
+
+  grade-service:
+    build:
+      context: ./services/grade-service
+      dockerfile: Dockerfile
+    container_name: scolaire-grade
+    environment:
+      PORT: "8086"
+    expose:
+      - "8086"
+    restart: unless-stopped
+    networks:
+      - scolaire-net
+
+networks:
+  scolaire-net:
+    driver: bridge
