@@ -13,19 +13,24 @@ import (
 	"time"
 )
 
+// Student — entité enrichie avec les cas métier à la marge.
+// MedicalStatus : APTE | INAPTE_PARTIEL | INAPTE_TOTAL.
+// FinancialStatus : SOLVABLE | EN_DETTE | INSOLVABLE (INSOLVABLE bloque les résultats).
 type Student struct {
-	ID        string    `json:"student_id"`
-	Name      string    `json:"name"`
-	Class     string    `json:"class"`
-	Status    string    `json:"status"`
-	CreatedAt time.Time `json:"created_at"`
+	ID              string    `json:"student_id"`
+	Name            string    `json:"name"`
+	Class           string    `json:"class"`
+	Status          string    `json:"status"`
+	MedicalStatus   string    `json:"medical_status"`
+	FinancialStatus string    `json:"financial_status"`
+	CreatedAt       time.Time `json:"created_at"`
 }
 
 var (
 	students = map[string]Student{
-		"std_001": {ID: "std_001", Name: "Amadou Bello", Class: "Classe Terminale C", Status: "Actif", CreatedAt: time.Now()},
-		"std_002": {ID: "std_002", Name: "Fabiola Moumbe", Class: "Classe Terminale TI", Status: "Actif", CreatedAt: time.Now()},
-		"std_003": {ID: "std_003", Name: "Victorien Essengue", Class: "Classe Première TI", Status: "Actif", CreatedAt: time.Now()},
+		"std_001": {ID: "std_001", Name: "Amadou Bello", Class: "Classe Terminale C", Status: "Actif", MedicalStatus: "APTE", FinancialStatus: "SOLVABLE", CreatedAt: time.Now()},
+		"std_002": {ID: "std_002", Name: "Fabiola Moumbe", Class: "Classe Terminale TI", Status: "Actif", MedicalStatus: "APTE", FinancialStatus: "SOLVABLE", CreatedAt: time.Now()},
+		"std_003": {ID: "std_003", Name: "Victorien Essengue", Class: "Classe Première TI", Status: "Actif", MedicalStatus: "INAPTE_PARTIEL", FinancialStatus: "EN_DETTE", CreatedAt: time.Now()},
 	}
 	mu sync.RWMutex
 )
@@ -60,6 +65,12 @@ func main() {
 
 		mu.Lock()
 		s.CreatedAt = time.Now()
+		if s.MedicalStatus == "" {
+			s.MedicalStatus = "APTE"
+		}
+		if s.FinancialStatus == "" {
+			s.FinancialStatus = "SOLVABLE"
+		}
 		students[s.ID] = s
 		mu.Unlock()
 

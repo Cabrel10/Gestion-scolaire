@@ -21,24 +21,41 @@ func env(key, fallback string) string {
 	return fallback
 }
 
+// withCORS ajoute les en-têtes CORS (le frontend Next.js appelle la Gateway
+// en cross-origin depuis le port 8082).
+func withCORS(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func mustProxy(rawURL, name string) *httputil.ReverseProxy {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		log.Fatalf("Échec de parsing de l'URL %s : %v", name, err)
+	}
+	return httputil.NewSingleHostReverseProxy(u)
+}
+
 func main() {
 	port := env("PORT", "8081")
 	studentServiceTarget := env("STUDENT_SERVICE_URL", "http://localhost:8085")
 	gradeServiceTarget := env("GRADE_SERVICE_URL", "http://localhost:8086")
+	teacherServiceTarget := env("TEACHER_SERVICE_URL", "http://localhost:8087")
+	analyticsServiceTarget := env("ANALYTICS_SERVICE_URL", "http://localhost:8088")
 	staticDir := env("STATIC_DIR", "./static")
 
-	studentURL, err := url.Parse(studentServiceTarget)
-	if err != nil {
-		log.Fatalf("Échec de parsing de l'URL student-service : %v", err)
-	}
-
-	gradeURL, err := url.Parse(gradeServiceTarget)
-	if err != nil {
-		log.Fatalf("Échec de parsing de l'URL grade-service : %v", err)
-	}
-
-	studentProxy := httputil.NewSingleHostReverseProxy(studentURL)
-	gradeProxy := httputil.NewSingleHostReverseProxy(gradeURL)
+	studentProxy := mustProxy(studentServiceTarget, "student-service")
+	gradeProxy := mustProxy(gradeServiceTarget, "grade-service")
+	teacherProxy := mustProxy(teacherServiceTarget, "teacher-service")
+	analyticsProxy := mustProxy(analyticsServiceTarget, "analytics-service")
 
 	mux := http.NewServeMux()
 
@@ -54,6 +71,19 @@ func main() {
 	})
 	mux.HandleFunc("/api/grades/", func(w http.ResponseWriter, r *http.Request) {
 		gradeProxy.ServeHTTP(w, r)
+	})
+
+	// teacher-service (port 8087) : enseignants, progression, retards.
+	mux.HandleFunc("/api/teachers", func(w http.ResponseWriter, r *http.Request) {
+		teacherProxy.ServeHTTP(w, r)
+	})
+	mux.HandleFunc("/api/teachers/", func(w http.ResponseWriter, r *http.Request) {
+		teacherProxy.ServeHTTP(w, r)
+	})
+
+	// analytics-service (port 8088) : ACP + K-Means + ADL (Python FastAPI).
+	mux.HandleFunc("/api/analytics/", func(w http.ResponseWriter, r *http.Request) {
+		analyticsProxy.ServeHTTP(w, r)
 	})
 
 	// Endpoint de santé de la passerelle
@@ -73,12 +103,13 @@ func main() {
 
 	srv := &http.Server{
 		Addr:              ":" + port,
-		Handler:           mux,
+		Handler:           withCORS(mux),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
 	log.Printf("[Scolaire Gateway] Démarrée sur le port %s", port)
-	log.Printf("[Scolaire Gateway] student-service -> %s | grade-service -> %s", studentServiceTarget, gradeServiceTarget)
+	log.Printf("[Scolaire Gateway] student -> %s | grade -> %s", studentServiceTarget, gradeServiceTarget)
+	log.Printf("[Scolaire Gateway] teacher -> %s | analytics -> %s", teacherServiceTarget, analyticsServiceTarget)
 	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatalf("Échec de lancement de la passerelle scolaire : %v", err)
 	}
