@@ -1,5 +1,5 @@
 """
-analytics-service — API FastAPI (port 8088).
+analytics-service — API FastAPI (port 8089).
 
 Expose le moteur d'analyse Data Science (ACP + K-Means + ADL) de l'école.
 Contrat de réponse enveloppé { success, data, error } aligné sur la Gateway Go.

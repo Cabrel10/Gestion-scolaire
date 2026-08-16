@@ -90,7 +90,7 @@ export interface CourseProgression {
 }
 
 // -----------------------------------------------------------------------------
-// IA Analytics (analytics-service, port 8088)
+// IA Analytics (analytics-service, port 8089)
 // -----------------------------------------------------------------------------
 
 export interface StudentProfile {

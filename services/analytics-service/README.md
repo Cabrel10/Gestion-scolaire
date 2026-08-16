@@ -1,4 +1,4 @@
-# analytics-service (Python FastAPI, port 8088)
+# analytics-service (Python FastAPI, port 8089)
 
 Moteur d'analyse Data Science des élèves : **ACP (PCA) + K-Means + ADL (LDA)**.
 
@@ -24,7 +24,7 @@ pip install fastapi "uvicorn[standard]" pydantic
 
 ```bash
 conda activate scolaire_analytics
-uvicorn app.main:app --host 0.0.0.0 --port 8088
+uvicorn app.main:app --host 0.0.0.0 --port 8089
 ```
 
 ## Endpoints

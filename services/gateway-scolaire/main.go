@@ -49,7 +49,7 @@ func main() {
 	studentServiceTarget := env("STUDENT_SERVICE_URL", "http://localhost:8085")
 	gradeServiceTarget := env("GRADE_SERVICE_URL", "http://localhost:8086")
 	teacherServiceTarget := env("TEACHER_SERVICE_URL", "http://localhost:8087")
-	analyticsServiceTarget := env("ANALYTICS_SERVICE_URL", "http://localhost:8088")
+	analyticsServiceTarget := env("ANALYTICS_SERVICE_URL", "http://localhost:8089")
 	staticDir := env("STATIC_DIR", "./static")
 
 	studentProxy := mustProxy(studentServiceTarget, "student-service")
@@ -81,7 +81,7 @@ func main() {
 		teacherProxy.ServeHTTP(w, r)
 	})
 
-	// analytics-service (port 8088) : ACP + K-Means + ADL (Python FastAPI).
+	// analytics-service (port 8089) : ACP + K-Means + ADL (Python FastAPI).
 	mux.HandleFunc("/api/analytics/", func(w http.ResponseWriter, r *http.Request) {
 		analyticsProxy.ServeHTTP(w, r)
 	})
