@@ -6,9 +6,11 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
+	"strings"
 	"sync"
 	"time"
 )
@@ -34,6 +36,19 @@ var (
 	}
 	mu sync.RWMutex
 )
+
+// nextStudentIDLocked génère le prochain ID séquentiel std_NNN.
+// DOIT être appelé avec mu (write) déjà acquis.
+func nextStudentIDLocked() string {
+	maxN := 0
+	for id := range students {
+		var n int
+		if _, err := fmt.Sscanf(id, "std_%d", &n); err == nil && n > maxN {
+			maxN = n
+		}
+	}
+	return fmt.Sprintf("std_%03d", maxN+1)
+}
 
 func main() {
 	port := os.Getenv("PORT")
@@ -70,6 +85,11 @@ func main() {
 		}
 		if s.FinancialStatus == "" {
 			s.FinancialStatus = "SOLVABLE"
+		}
+		// BUG FIX : l'ID n'était jamais généré -> tous les nouveaux élèves
+		// s'écrasaient mutuellement sous la clé vide students[""].
+		if strings.TrimSpace(s.ID) == "" {
+			s.ID = nextStudentIDLocked()
 		}
 		students[s.ID] = s
 		mu.Unlock()
