@@ -25,7 +25,19 @@ jobs:
         run: |
           for d in services/*/go.mod; do (cd "$(dirname "$d")" && go test -mod=mod ./...); done
           pip install -r services/analytics-service/requirements.txt
-          (cd services/analytics-service && python -c "from app.main import app; assert app.routes")
+          pip install httpx
+          pushd services/analytics-service
+          python - <<'PY'
+          from fastapi.testclient import TestClient
+          from app.main import app
+          c = TestClient(app)
+          assert c.get("/health").json()["data"]["status"] == "healthy"
+          students = [dict(student_id=str(i), math_score=i*2, language_score=20-i, attendance_rate=60+i*4) for i in range(9)]
+          result = c.post("/api/analytics/classify",json=students).json()
+          assert result["success"] and len(result["data"]["results"]) == len(students), result
+          assert c.post("/api/analytics/classify",json=[{}]).status_code == 422
+          PY
+          popd
           cd frontend
           npm ci
           npm run build
