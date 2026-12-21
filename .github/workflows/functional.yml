@@ -1,0 +1,31 @@
+name: Functional checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.26"
+          cache: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - name: Run checks
+        shell: bash
+        run: |
+          for d in services/*/go.mod; do (cd "$(dirname "$d")" && go test -mod=mod ./...); done
+          pip install -r services/analytics-service/requirements.txt
+          (cd services/analytics-service && python -c "from app.main import app; assert app.routes")
+          cd frontend
+          npm ci
+          npm run build
